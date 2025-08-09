@@ -1,6 +1,7 @@
 import os
 import socket
 import json
+import logging
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from multiprocessing import Process
@@ -12,7 +13,14 @@ HTTP_PORT = 3000
 UDP_HOST = "0.0.0.0"
 UDP_PORT = 5000
 
-# Folder with static
+# Настройка логирования
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
+# Папка со статикой
 BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 FILES = {
@@ -35,7 +43,7 @@ def udp_socket_server():
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((UDP_HOST, UDP_PORT))
-    print(f"[socket] UDP server listening on {UDP_HOST}:{UDP_PORT}, MongoDB: {mongo_url} (db={db_name})")
+    logging.info(f"UDP server listening on {UDP_HOST}:{UDP_PORT}, MongoDB: {mongo_url} (db={db_name})")
 
     while True:
         try:
@@ -49,9 +57,9 @@ def udp_socket_server():
             if not (doc["username"] or doc["message"]):
                 continue
             collection.insert_one(doc)
-            print(f"[socket] saved from {addr}: {doc}")
+            logging.info(f"Saved from {addr}: {doc}")
         except Exception as e:
-            print(f"[socket] error: {e}")
+            logging.error(f"UDP server error: {e}")
 
 
 class SimpleHandler(BaseHTTPRequestHandler):
@@ -73,12 +81,14 @@ class SimpleHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        logging.debug(f"GET {self.path} from {self.client_address}")
         if self.path in FILES:
             self._send_file(self.path)
         else:
             self._send_file("__404__")
 
     def do_POST(self):
+        logging.debug(f"POST {self.path} from {self.client_address}")
         if self.path != "/message":
             self._send_file("__404__")
             return
@@ -93,8 +103,9 @@ class SimpleHandler(BaseHTTPRequestHandler):
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             payload = json.dumps({"username": username, "message": message}).encode("utf-8")
             sock.sendto(payload, ("127.0.0.1", UDP_PORT))
+            logging.info(f"Message sent to UDP: {username} -> {message}")
         except Exception as e:
-            print(f"[http] UDP send error: {e}")
+            logging.error(f"HTTP UDP send error: {e}")
 
         self.send_response(302)
         self.send_header("Location", "/")
@@ -103,7 +114,7 @@ class SimpleHandler(BaseHTTPRequestHandler):
 
 def run_http_server():
     httpd = HTTPServer((HTTP_HOST, HTTP_PORT), SimpleHandler)
-    print(f"[http] Server running at http://{HTTP_HOST}:{HTTP_PORT}")
+    logging.info(f"HTTP server running at http://{HTTP_HOST}:{HTTP_PORT}")
     httpd.serve_forever()
 
 
