@@ -81,15 +81,16 @@ class SimpleHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        logging.debug(f"GET {self.path} from {self.client_address}")
         if self.path in FILES:
+            logging.info(f"GET {self.path} from {self.client_address[0]}")
             self._send_file(self.path)
         else:
+            logging.warning(f"404 Not Found: GET {self.path} from {self.client_address[0]}")
             self._send_file("__404__")
 
     def do_POST(self):
-        logging.debug(f"POST {self.path} from {self.client_address}")
         if self.path != "/message":
+            logging.warning(f"404 Not Found: POST {self.path} from {self.client_address[0]}")
             self._send_file("__404__")
             return
 
